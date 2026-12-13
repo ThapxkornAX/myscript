@@ -546,6 +546,24 @@ RunService.Heartbeat:Connect(function()
 	end
 end)
 
+local noclipFarmEnabled = true
+
+MainTab:AddToggle("Noclip", true, function(state)
+    noclipFarmEnabled = state
+end)
+
+RunService.Stepped:Connect(function()
+    if not noclipFarmEnabled or not isFarming then return end 
+    local char = player.Character 
+    if not char then return end 
+    
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") and part.CanCollide then 
+           part.CanCallide = false
+        end
+    end
+end)
+
 task.spawn(function()
 	while task.wait(0.3) do
 		if isFarming then
@@ -587,7 +605,7 @@ task.spawn(function()
 										emptyLoops = 0
 
 										local targetCFrame = point:IsA("BasePart") and point.CFrame or point:GetPivot()
-										hrp.CFrame = targetCFrame * CFrame.new(0, 0, 2.5)
+										hrp.CFrame = noclipFarmEnabled and targetCFrame or (targetCFrame * CFrame.new(0, 0, 2.5))
 										task.wait(0.15)
 
 										if not isCropFull(crop) and prompt.Enabled then
