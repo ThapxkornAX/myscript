@@ -1,0 +1,628 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/ThapxkornAX/myscript/refs/heads/main/newui"))()
+
+local State, Items, ProcessAction, ShopAction, InvAction
+pcall(function()
+	local PopperCore = ReplicatedStorage:WaitForChild("PopperCore")
+	Items = require(PopperCore:WaitForChild("Items"))
+	State = require(player:WaitForChild("PlayerScripts"):WaitForChild("PopperCoreClient"):WaitForChild("State"))
+	local Remotes = PopperCore:WaitForChild("Remotes")
+	ProcessAction = Remotes:WaitForChild("ProcessAction")
+	ShopAction = Remotes:WaitForChild("ShopAction")
+	InvAction = Remotes:WaitForChild("InvAction")
+end)
+
+local Crops = {
+	{
+		itemId = "cabbage",
+		label = "🥬 ผักกาด",
+		enabled = true,
+		promptKeywords = {"กะหล่ำปลี", "ผักกาด", "cabbage"},
+		zoneCFrame = CFrame.new(-1898.538, 2.964, -1909.354, 0.402, -0.000, 0.916, -0.000, 1.000, 0.000, -0.916, -0.000, 0.402)
+	},
+	{
+		itemId = "grape",
+		label = "🍇 องุ่น",
+		enabled = true,
+		promptKeywords = {"องุ่น", "grape"},
+		zoneCFrame = CFrame.new(-1574.944, 2.968, -1442.490, -0.997, 0.000, 0.075, 0.000, 1.000, -0.000, -0.075, -0.000, -0.997)
+	},
+	{
+		itemId = "banana",
+		label = "🍌 กล้วย",
+		enabled = true,
+		promptKeywords = {"กล้วย", "banana"},
+		zoneCFrame = CFrame.new(-1095.067, 2.971, -2155.242, 0.725, -0.000, -0.689, -0.000, 1.000, -0.000, 0.689, 0.000, 0.725)
+	},
+	{
+		itemId = "mango",
+		label = "🥭 มะม่วง",
+		enabled = true,
+		promptKeywords = {"มะม่วง", "mango"},
+		zoneCFrame = CFrame.new(-1547.734, 2.972, -2646.703, 0.702, 0.000, -0.712, -0.000, 1.000, 0.000, 0.712, -0.000, 0.702)
+	},
+	{
+		itemId = "watermelon",
+		label = "🍉 แตงโม",
+		enabled = true,
+		promptKeywords = {"แตงโม", "watermelon"},
+		zoneCFrame = CFrame.new(-737.512, 2.978, -2886.237, 1.000, 0.000, 0.031, -0.000, 1.000, -0.000, -0.031, 0.000, 1.000)
+	},
+	{
+		itemId = "carrot",
+		label = "🥕 แครอท",
+		enabled = true,
+		promptKeywords = {"แครอท", "carrot"},
+		zoneCFrame = CFrame.new(344.989, 2.971, -1599.374, 0.982, 0.000, -0.188, -0.000, 1.000, -0.000, 0.188, 0.000, 0.982)
+	},
+	{
+		itemId = "corn",
+		label = "🌽 ข้าวโพด",
+		enabled = true,
+		promptKeywords = {"ข้าวโพด", "corn"},
+		zoneCFrame = CFrame.new(256.537, 2.971, -2501.168, -0.227, 0.000, -0.974, -0.000, 1.000, 0.000, 0.974, 0.000, -0.227)
+	},
+	{
+		itemId = "rice",
+		label = "🌾 ข้าว",
+		enabled = true,
+		promptKeywords = {"ข้าว", "rice"},
+		excludeKeywords = {"ข้าวโพด"},
+		zoneCFrame = CFrame.new(94.147, 2.971, -2900.232, 0.637, 0.000, 0.771, 0.000, 1.000, 0.000, -0.771, 0.000, 0.637)
+	},
+	{
+		itemId = "strawberry",
+		label = "🍓 สตอร์เบอร์รี่",
+		enabled = true,
+		promptKeywords = {"strawberr", "สตอร์เบอร์รี่", "สตรอว์เบอร์รี", "สตรอเบอร์รี่"},
+		zoneCFrame = CFrame.new(1096.212, 2.971, -2165.015, -0.399, 0.000, 0.917, 0.000, 1.000, -0.000, -0.917, 0.000, -0.399)
+	},
+}
+
+local woodCFrame = CFrame.new(-3330.857, 2.971, -1277.792, 0.120, 0.000, 0.993, -0.000, 1.000, -0.000, -0.993, -0.000, 0.120)
+local mineCFrame = CFrame.new(8488.515, -57.029, -2024.033, -0.851, 0.000, 0.525, -0.000, 1.000, -0.000, -0.525, -0.000, -0.851)
+local processCFrame = CFrame.new(-2658.971, 2.971, 1455.956, -1.000, -0.000, -0.011, -0.000, 1.000, -0.000, 0.011, -0.000, -1.000)
+local sellShopCFrame = CFrame.new(1328.667, 4.282, 1866.292, -0.536, -0.000, -0.844, -0.000, 1.000, -0.000, 0.844, -0.000, -0.536)
+local shop247CFrame = CFrame.new(714.636, 5.733, 1157.135, 0.878, 0.000, 0.478, 0.000, 1.000, -0.000, -0.478, 0.000, 0.878)
+
+local BASKET_FRUITS = {"grape", "watermelon", "mango", "strawberry", "banana"}
+
+
+local isFarming = false
+local selectedMode = "crops"
+local autoSellWarp = true
+local autoFoodEnabled = true
+local noFallEnabled = false
+local WEIGHT_THRESHOLD = 0.95
+local HUNGER_THRESHOLD = 40
+local THIRST_THRESHOLD = 40
+local RESTOCK_AMOUNT = 5
+
+local function getCharacter()
+	local char = player.Character or player.CharacterAdded:Wait()
+	return char, char:WaitForChild("HumanoidRootPart")
+end
+
+local function getItemCount(itemId)
+	if not State or not State.Count then return 0 end
+	return State.Count(itemId) or 0
+end
+
+local function getBagWeight()
+	if not State or not State.inv then return 0 end
+	return State.inv.weight or 0
+end
+
+local function findItemSlot(itemId)
+	if not State or not State.inv or not State.inv.slots then return nil end
+	for slotKey, data in pairs(State.inv.slots) do
+		if type(data) == "table" and data.id == itemId and (data.n or data.count or 1) > 0 then
+			return data.slot or tonumber(slotKey) or slotKey
+		end
+	end
+	return nil
+end
+
+local function getCropCountAndLimit(crop)
+	if not State or not Items then return 0, nil end
+	local count = getItemCount(crop.itemId)
+	local info = Items.Get and Items.Get(crop.itemId)
+	local limit = info and info.limit or nil
+	return count, limit
+end
+
+local function isCropFull(crop)
+	local count, limit = getCropCountAndLimit(crop)
+	return (limit and limit > 0) and (count >= limit) or false
+end
+
+local function isBagWeightFull()
+	if not State or not State.inv then return false end
+	local w = State.inv.weight or 0
+	local maxW = State.inv.maxWeight or math.huge
+	if maxW == math.huge or maxW <= 0 then return false end
+	return w >= (maxW * WEIGHT_THRESHOLD)
+end
+
+local function areAllEnabledCropsFull()
+	local anyEnabled = false
+	for _, crop in ipairs(Crops) do
+		if crop.enabled then
+			anyEnabled = true
+			if not isCropFull(crop) then return false end
+		end
+	end
+	return anyEnabled
+end
+
+local function shouldGoSellCrops()
+	return isBagWeightFull() or areAllEnabledCropsFull()
+end
+
+local function getCraftableBasketQty()
+	local minCount = math.huge
+	for _, id in ipairs(BASKET_FRUITS) do
+		local c = getItemCount(id)
+		if c < minCount then minCount = c end
+	end
+	if minCount == math.huge or minCount < 2 then return 0 end
+	return math.floor(minCount / 2)
+end
+
+local function isHoldingTool(toolId)
+	local char = player.Character
+	if not char then return false end
+	local targetLower = string.lower(toolId)
+	for _, obj in ipairs(char:GetChildren()) do
+		if obj:IsA("Tool") then
+			local n = string.lower(obj.Name)
+			local attrId = string.lower(tostring(obj:GetAttribute("id") or obj:GetAttribute("itemId") or ""))
+			if string.find(n, targetLower, 1, true) or attrId == targetLower then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local HOTBAR_KEYS = {
+	[1] = Enum.KeyCode.One,
+	[2] = Enum.KeyCode.Two,
+	[3] = Enum.KeyCode.Three,
+	[4] = Enum.KeyCode.Four,
+	[5] = Enum.KeyCode.Five,
+}
+
+local function ensureToolEquipped(toolId)
+	if isHoldingTool(toolId) then return true end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local targetLower = string.lower(toolId)
+
+	local backpack = player:FindFirstChild("Backpack")
+	if backpack and hum then
+		for _, tool in ipairs(backpack:GetChildren()) do
+			if tool:IsA("Tool") and string.find(string.lower(tool.Name), targetLower, 1, true) then
+				hum:EquipTool(tool)
+				task.wait(0.25)
+				if isHoldingTool(toolId) then return true end
+			end
+		end
+	end
+
+	local slot = findItemSlot(toolId)
+	if slot then
+		if HOTBAR_KEYS[slot] then
+			VirtualInputManager:SendKeyEvent(true, HOTBAR_KEYS[slot], false, game)
+			task.wait(0.08)
+			VirtualInputManager:SendKeyEvent(false, HOTBAR_KEYS[slot], false, game)
+			task.wait(0.35)
+			if isHoldingTool(toolId) then return true end
+		end
+		if InvAction then
+			InvAction:FireServer("use", slot)
+			task.wait(0.35)
+		end
+	end
+	return isHoldingTool(toolId)
+end
+
+local function tryInteractNearbyPrompt(hrp)
+	local nearest, shortest = nil, 20
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("ProximityPrompt") and obj.Enabled then
+			local p = obj.Parent
+			local pos = nil
+			if p:IsA("BasePart") then pos = p.Position
+			elseif p:IsA("Attachment") then pos = p.WorldPosition
+			elseif p:IsA("Model") then pos = p:GetPivot().Position
+			else
+				local part = p:FindFirstChildWhichIsA("BasePart")
+				pos = part and part.Position or nil
+			end
+			if pos then
+				local dist = (pos - hrp.Position).Magnitude
+				if dist < shortest then
+					shortest = dist
+					nearest = obj
+				end
+			end
+		end
+	end
+	if nearest and fireproximityprompt then
+		fireproximityprompt(nearest)
+		return true
+	end
+	return false
+end
+
+local function restockFoodAndWater(hrp)
+	local needSandwich = math.max(0, RESTOCK_AMOUNT - getItemCount("sandwich"))
+	local needWater = math.max(0, RESTOCK_AMOUNT - getItemCount("water"))
+	if needSandwich == 0 and needWater == 0 then return end
+
+	local cart = {}
+	if needSandwich > 0 then table.insert(cart, { id = "sandwich", n = needSandwich }) end
+	if needWater > 0 then table.insert(cart, { id = "water", n = needWater }) end
+
+	hrp.CFrame = shop247CFrame
+	task.wait(0.5)
+	tryInteractNearbyPrompt(hrp)
+	task.wait(0.6)
+
+	if ShopAction and #cart > 0 then
+		ShopAction:FireServer("buycart", cart, "cash")
+		task.wait(0.6)
+	end
+end
+
+local function checkAndMaintainVitals(hrp)
+	if not autoFoodEnabled then return end
+	local hunger = player:GetAttribute("PC_Hunger") or 100
+	local thirst = player:GetAttribute("PC_Thirst") or 100
+
+	if getItemCount("sandwich") <= 0 or getItemCount("water") <= 0 then
+		restockFoodAndWater(hrp)
+	end
+
+	if hunger < HUNGER_THRESHOLD and InvAction then
+		local slot = findItemSlot("sandwich")
+		if slot then
+			InvAction:FireServer("use", slot)
+			task.wait(1.5)
+		end
+	end
+
+	if thirst < THIRST_THRESHOLD and InvAction then
+		local slot = findItemSlot("water")
+		if slot then
+			InvAction:FireServer("use", slot)
+			task.wait(1.5)
+		end
+	end
+end
+
+local function warpAndSellAll(hrp)
+	hrp.CFrame = sellShopCFrame
+	task.wait(0.5)
+	tryInteractNearbyPrompt(hrp)
+	task.wait(0.6)
+	if ShopAction then
+		ShopAction:FireServer("sellall")
+		task.wait(0.6)
+	end
+end
+
+local function processAndSellAll(hrp)
+	local qty = getCraftableBasketQty()
+	if qty > 0 and ProcessAction then
+		hrp.CFrame = processCFrame
+		task.wait(0.5)
+		tryInteractNearbyPrompt(hrp)
+		task.wait(0.4)
+		ProcessAction:FireServer("start", "fruit_basket", qty)
+
+		local totalWait = (qty * 0.5) + 2
+		local startT = os.clock()
+		while (os.clock() - startT) < totalWait do
+			if getCraftableBasketQty() == 0 then
+				task.wait(0.6)
+				break
+			end
+			task.wait(0.25)
+		end
+	end
+	warpAndSellAll(hrp)
+end
+
+local function isPromptMatchingCrop(prompt, crop)
+	local text = string.lower((prompt.ActionText or "") .. " " .. (prompt.ObjectText or ""))
+	if crop.excludeKeywords then
+		for _, ex in ipairs(crop.excludeKeywords) do
+			if string.find(text, string.lower(ex), 1, true) then return false end
+		end
+	end
+	for _, kw in ipairs(crop.promptKeywords) do
+		if string.find(text, string.lower(kw), 1, true) then return true end
+	end
+	return false
+end
+
+local function pressE(holdTime)
+	VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+	task.wait(holdTime or 0.1)
+	VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+end
+
+local function waitUntilHarvested(crop, prompt, beforeCount, timeout)
+	local startTime = os.clock()
+	while isFarming and selectedMode == "crops" and (os.clock() - startTime) < (timeout or 4) do
+		local currentCount = getCropCountAndLimit(crop)
+		if currentCount > beforeCount or not prompt or not prompt.Parent or not prompt.Enabled then
+			return true
+		end
+		task.wait(0.1)
+	end
+	return false
+end
+
+local function waitUntilWeightOrPromptChanged(expectedMode, prompt, beforeWeight, timeout)
+	local startTime = os.clock()
+	while isFarming and selectedMode == expectedMode and (os.clock() - startTime) < (timeout or 5) do
+		if getBagWeight() > beforeWeight or not prompt or not prompt.Parent or not prompt.Enabled then
+			return true
+		end
+		task.wait(0.1)
+	end
+	return false
+end
+
+local function runResourceFarm(expectedMode, folderName, promptName, toolId, zoneCFrame, hrp)
+	if autoSellWarp and isBagWeightFull() then
+		warpAndSellAll(hrp)
+		return
+	end
+
+	ensureToolEquipped(toolId)
+
+	local folder = workspace:FindFirstChild(folderName)
+	if not folder then
+		hrp.CFrame = zoneCFrame
+		task.wait(0.6)
+		folder = workspace:FindFirstChild(folderName)
+		if not folder then return end
+	end
+
+	if (hrp.Position - zoneCFrame.Position).Magnitude > 300 then
+		hrp.CFrame = zoneCFrame
+		task.wait(0.4)
+	end
+
+	local foundAny = false
+	for _, point in ipairs(folder:GetChildren()) do
+		if not isFarming or selectedMode ~= expectedMode or (autoSellWarp and isBagWeightFull()) then break end
+
+		local prompt = point:FindFirstChild(promptName) or point:FindFirstChildWhichIsA("ProximityPrompt")
+		if prompt and prompt.Enabled then
+			foundAny = true
+			checkAndMaintainVitals(hrp)
+			ensureToolEquipped(toolId)
+
+			local targetCFrame = point:IsA("BasePart") and point.CFrame or point:GetPivot()
+			hrp.CFrame = targetCFrame * CFrame.new(0, 0, 3)
+			task.wait(0.15)
+
+			if isFarming and selectedMode == expectedMode and prompt.Enabled then
+				local beforeWeight = getBagWeight()
+				if fireproximityprompt then
+					fireproximityprompt(prompt)
+				else
+					pressE(0.1)
+				end
+				waitUntilWeightOrPromptChanged(expectedMode, prompt, beforeWeight, 5)
+				task.wait(0.1)
+			end
+		end
+	end
+
+	if not foundAny then
+		hrp.CFrame = zoneCFrame
+		task.wait(0.8)
+	end
+end
+
+local Window = Library:CreateWindow({
+	Title = "PEDZ HUB | POPPERTOWN",
+	ToggleKey = Enum.KeyCode.RightControl
+})
+
+local MainTab = Window:CreateTab("Auto Farm")
+local CropsTab = Window:CreateTab("พืช 9 โซน")
+local UtilTab = Window:CreateTab("วาป & ตั้งค่า")
+
+MainTab:AddDropdown("โหมดฟาร์ม", {
+	"ฟาร์มผักรวม (9 โซน)",
+	"ฟาร์มไม้ (Auto ถือขวาน)",
+	"ฟาร์มเหล็ก (Auto ถืออีเต้อ)"
+}, function(opt)
+	if opt == "ฟาร์มผักรวม (9 โซน)" then
+		selectedMode = "crops"
+	elseif opt == "ฟาร์มไม้ (Auto ถือขวาน)" then
+		selectedMode = "wood"
+	elseif opt == "ฟาร์มเหล็ก (Auto ถืออีเต้อ)" then
+		selectedMode = "mine"
+	end
+end)
+
+MainTab:AddToggle("เริ่มฟาร์มอัตโนมัติ (AFK)", false, function(state)
+	isFarming = state
+end)
+
+MainTab:AddToggle("เต็มแล้วโพร + Sell All อัตโนมัติ", true, function(state)
+	autoSellWarp = state
+end)
+
+MainTab:AddToggle("Auto กิน/ดื่ม + ซื้อ 24/7 เมื่อหมด", true, function(state)
+	autoFoodEnabled = state
+end)
+
+MainTab:AddToggle("กัน Fall Damage (เบรกความเร็วตก)", false, function(state)
+	noFallEnabled = state
+end)
+
+MainTab:AddSlider("เกณฑ์กินอาหาร (%)", 10, 90, 40, function(val)
+	HUNGER_THRESHOLD = val
+end)
+
+MainTab:AddSlider("เกณฑ์ดื่มน้ำ (%)", 10, 90, 40, function(val)
+	THIRST_THRESHOLD = val
+end)
+
+MainTab:AddSlider("จำนวนซื้อตุนร้าน 24/7", 1, 20, 5, function(val)
+	RESTOCK_AMOUNT = val
+end)
+
+for _, crop in ipairs(Crops) do
+	CropsTab:AddToggle(crop.label, crop.enabled, function(state)
+		crop.enabled = state
+	end)
+end
+
+UtilTab:AddButton("📍 โพรตะกร้า + Sell All ทันที", function()
+	task.spawn(function()
+		local _, hrp = getCharacter()
+		processAndSellAll(hrp)
+	end)
+end)
+
+UtilTab:AddButton("💰 วาปไปจุดขาย (Sell All)", function()
+	task.spawn(function()
+		local _, hrp = getCharacter()
+		warpAndSellAll(hrp)
+	end)
+end)
+
+UtilTab:AddButton("🏪 วาปซื้อแซนวิช + น้ำ (24/7)", function()
+	task.spawn(function()
+		local _, hrp = getCharacter()
+		restockFoodAndWater(hrp)
+	end)
+end)
+
+UtilTab:AddButton("🪓 วาปไปโซนฟาร์มไม้", function()
+	local _, hrp = getCharacter()
+	hrp.CFrame = woodCFrame
+end)
+
+UtilTab:AddButton("⛏️ วาปไปโซนฟาร์มเหล็ก", function()
+	local _, hrp = getCharacter()
+	hrp.CFrame = mineCFrame
+end)
+
+UtilTab:AddKeybind("ปุ่มเปิด/ปิดหน้าต่าง UI", Enum.KeyCode.RightControl, function(newKey)
+	Window:SetToggleKey(newKey)
+end)
+
+local lastFallReset = 0
+RunService.Heartbeat:Connect(function()
+	if not noFallEnabled then return end
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hrp or not hum or hum.Health <= 0 then return end
+
+	local vel = hrp.AssemblyLinearVelocity
+	if vel.Y < -35 then
+		hrp.AssemblyLinearVelocity = Vector3.new(vel.X, -25, vel.Z)
+	end
+	if hum:GetState() == Enum.HumanoidStateType.Freefall and (os.clock() - lastFallReset) >= 0.2 then
+		lastFallReset = os.clock()
+		hum:ChangeState(Enum.HumanoidStateType.Running)
+	end
+end)
+
+task.spawn(function()
+	while task.wait(0.3) do
+		if isFarming then
+			local _, hrp = getCharacter()
+			checkAndMaintainVitals(hrp)
+
+			if selectedMode == "crops" then
+				local harvestFolder = workspace:FindFirstChild("PopperHarvestPoints")
+
+				if autoSellWarp and shouldGoSellCrops() then
+					processAndSellAll(hrp)
+					if isFarming and selectedMode == "crops" and (shouldGoSellCrops() or getItemCount("fruit_basket") > 0) then
+						task.wait(0.8)
+						warpAndSellAll(hrp)
+					end
+				elseif harvestFolder then
+					local didAnything = false
+					for _, crop in ipairs(Crops) do
+						if not isFarming or selectedMode ~= "crops" or (autoSellWarp and shouldGoSellCrops()) then break end
+						checkAndMaintainVitals(hrp)
+
+						if crop.enabled and not isCropFull(crop) then
+							hrp.CFrame = crop.zoneCFrame
+							task.wait(0.4)
+
+							local emptyLoops = 0
+							while isFarming and selectedMode == "crops" and crop.enabled and not isCropFull(crop) and not (autoSellWarp and isBagWeightFull()) do
+								local foundInZone = false
+
+								for _, point in ipairs(harvestFolder:GetChildren()) do
+									if not isFarming or selectedMode ~= "crops" or not crop.enabled or isCropFull(crop) or (autoSellWarp and isBagWeightFull()) then
+										break
+									end
+
+									local prompt = point:FindFirstChild("HarvestPrompt") or point:FindFirstChildWhichIsA("ProximityPrompt")
+									if prompt and prompt.Enabled and isPromptMatchingCrop(prompt, crop) then
+										foundInZone = true
+										didAnything = true
+										emptyLoops = 0
+
+										local targetCFrame = point:IsA("BasePart") and point.CFrame or point:GetPivot()
+										hrp.CFrame = targetCFrame * CFrame.new(0, 0, 2.5)
+										task.wait(0.15)
+
+										if not isCropFull(crop) and prompt.Enabled then
+											local beforeCount = getCropCountAndLimit(crop)
+											if fireproximityprompt then
+												fireproximityprompt(prompt)
+											else
+												pressE(0.1)
+											end
+											waitUntilHarvested(crop, prompt, beforeCount, 4)
+											task.wait(0.1)
+										end
+									end
+								end
+
+								if not foundInZone then
+									emptyLoops += 1
+									if emptyLoops >= 3 then break end
+									task.wait(0.5)
+								end
+							end
+						end
+					end
+
+					if not didAnything then task.wait(0.8) end
+				else
+					task.wait(1)
+				end
+
+			elseif selectedMode == "wood" then
+				runResourceFarm("wood", "PopperTreePoints", "ChopPrompt", "axe", woodCFrame, hrp)
+
+			elseif selectedMode == "mine" then
+				runResourceFarm("mine", "PopperMinePoints", "MinePrompt", "pickaxe", mineCFrame, hrp)
+			end
+		end
+	end
+end)
