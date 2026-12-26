@@ -1,0 +1,46 @@
+local Library = {Version = "2.0.0", Style = "Dashboard"}
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local DASH = true
+local DefaultPalette = {
+    bg = Color3.fromRGB(25, 21, 39),
+    rail = Color3.fromRGB(32, 26, 47),
+    panel = Color3.fromRGB(40, 33, 58),
+    surface = Color3.fromRGB(52, 42, 72),
+    hover = Color3.fromRGB(69, 56, 92),
+    line = Color3.fromRGB(91, 74, 112),
+    text = Color3.fromRGB(239, 242, 249),
+    muted = Color3.fromRGB(184, 172, 207),
+    accent = Color3.fromRGB(133, 235, 209),
+    accentDark = Color3.fromRGB(42, 81, 78),
+    good = Color3.fromRGB(109, 225, 170),
+    danger = Color3.fromRGB(242, 115, 132)
+}
+local HttpService=game:GetService("HttpService")
+local C={}
+for role in pairs(DefaultPalette) do C[role]={__starRole=role} end
+local function asColor(v)
+    if typeof(v)=="Color3" then return v end
+    if type(v)~="string" then return nil end
+    local hex=v:gsub("^#","")
+    if #hex~=6 or hex:find("[^%x]") then return nil end
+    return Color3.fromRGB(tonumber(hex:sub(1,2),16),tonumber(hex:sub(3,4),16),tonumber(hex:sub(5,6),16))
+end
+local function colorHex(v)
+    return string.format("#%02X%02X%02X",math.floor(v.R*255+.5),math.floor(v.G*255+.5),math.floor(v.B*255+.5))
+end
+local ThemePresets={
+    Midnight={bg="#111522",rail="#191F2F",panel="#22293B",surface="#2C374D",hover="#40516B",line="#4B5871",accent="#7FC8FF",accentDark="#24425C",muted="#A7B5CC"},
+    Orchid={bg="#1C1727",rail="#261F35",panel="#322941",surface="#433653",hover="#58446F",line="#6D5684",accent="#D7B6FF",accentDark="#503B6D",muted="#C5B4D7"},
+    Jade={bg="#0E211F",rail="#172C2A",panel="#203936",surface="#2A4844",hover="#3B615A",line="#4D736B",accent="#8DE4B9",accentDark="#285747",muted="#B0CFC7"},
+    Ember={bg="#261B1C",rail="#332325",panel="#412E30",surface="#52393A",hover="#6A4B4D",line="#805D5F",accent="#FFB98B",accentDark="#694539",muted="#DFC0BC"}
+}
+local function asKey(v)
+    if v==nil or v==false or v=="" or v=="None" then return nil end
+    if typeof(v)=="EnumItem" and v.EnumType==Enum.KeyCode then
+        if v==Enum.KeyCode.Unknown then return nil end
+        return v
